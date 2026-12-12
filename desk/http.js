@@ -32,7 +32,7 @@ function read(model,url) {
   if(path==='/api/homes') return model.rooms();
   if(path==='/api/crews/brief') return model.workloadBrief(url.searchParams.get('day'));
   if(path==='/api/crews') return model.workload(url.searchParams.get('day'));
-  const home=path.match(/^\/api\/home\/([a-z]+)\/(survey|pricing|roster|history|proof|progress)$/);
+  const home=path.match(/^\/api\/home\/([a-z]+)\/(survey|pricing|roster|history|proof|progress|correction)$/);
   assertRule(home,'route','找不到该查询入口',404);
   if(home[2]==='history') return timeline(model.history(home[1]));
   return model[home[2]](home[1]);
@@ -61,11 +61,12 @@ export function app(model,folder) {
       const url=new URL(req.url,'http://localhost');
       const path=url.pathname;
       if(req.method==='POST') {
-        const route=path.match(/^\/api\/home\/([a-z]+)\/(preview|variants|actions\/(survey|quote|schedule|move|cancel|visit))$/);
+        const route=path.match(/^\/api\/home\/([a-z]+)\/(preview|variants|correction-preview|actions\/(survey|quote|schedule|move|cancel|visit|haul|correct))$/);
         assertRule(route,'route','没有这个办理入口',404);
         const input=await payload(req);
         if(route[2]==='preview') return json(res,200,model.preview(route[1],input));
         if(route[2]==='variants') return json(res,200,model.variants(route[1],input));
+        if(route[2]==='correction-preview') return json(res,200,model.correctionPreview(route[1],input));
         const result=model.operate(route[1],route[3],req.headers['x-operation'],input);
         return json(res,result.reused?200:201,result);
       }

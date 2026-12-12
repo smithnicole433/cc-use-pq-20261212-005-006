@@ -106,3 +106,68 @@ test('Rollup outputs separate deferred files with consistent digests and request
   assert.match(address.headers.get('cache-control'),/immutable/);
   assert.equal(Number(address.headers.get('content-length')),chosen.bytes);
 });
+
+test('field correction endpoints expose choices, block shipped restore and keep hauling charge',async t=>{
+  const model=desk(':memory:');
+  const server=app(model,'dist/split');
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{
+    await new Promise(resolve=>server.close(resolve));
+    model.close();
+  });
+  const origin='http://127.0.0.1:'+server.address().port;
+  const call=async(path,options)=>{
+    const response=await fetch(origin+'/api/home/lotus/'+path,options);
+    return {status:response.status,data:await response.json()};
+  };
+  const post=(path,key,body)=>({method:'POST',
+    headers:{'content-type':'application/json','x-operation':key},body:JSON.stringify(body)});
+  let revision=0;
+  const operate=async(kind,key,body)=>(await call('actions/'+kind,post(kind,key,{revision,...body}))).data;
+  await operate('survey','lotus-survey',{items:[{room:'laundry',device:'wash'}],recycling:['lotus-w']});
+  revision=1;
+  await operate('quote','lotus-quote',{});
+  revision=2;
+  await operate('schedule','lotus-schedule',{day:'2026-12-14'});
+  revision=3;
+  const before=model.roster('lotus').visits.steps;
+  await operate('visit','lotus-remove',{id:before.find(step=>step.id.endsWith('-remove')).id});
+  revision=4;
+
+  const context=await call('correction');
+  assert.equal(context.status,200);
+  assert.equal(context.data.available,true);
+  assert.equal(context.data.room.spare,true);
+
+  const preview=await call('correction-preview',
+    post('correction-preview','lotus-preview',{measuredDepth:600,spare:true}));
+  assert.equal(preview.status,200);
+  assert.deepEqual(preview.data.options.exchange.map(row=>row.device),['shortwash']);
+  assert.equal(preview.data.options.restore.available,true);
+  assert.ok(preview.data.estimate.total<260000);
+
+  await operate('haul','lotus-haul',{oldId:'lotus-w'});
+  revision=5;
+  const shipped=await call('correction-preview',
+    post('correction-preview','lotus-preview-2',{measuredDepth:600,spare:true}));
+  assert.equal(shipped.data.options.restore.available,false);
+  const denied=await call('actions/correct',
+    post('correct','lotus-correct-no',{revision,measuredDepth:600,spare:true,resolution:'restore'}));
+  assert.equal(denied.status,409);
+  assert.equal(denied.data.code,'shipped');
+  assert.equal(model.history('lotus').length,5);
+
+  const accepted=await call('actions/correct',
+    post('correct','lotus-correct-yes',
+      {revision,measuredDepth:600,spare:true,resolution:'exchange',device:'shortwash'}));
+  assert.equal(accepted.status,201);
+  assert.equal(accepted.data.state,'servicing');
+  const ticket=model.survey('lotus');
+  assert.equal(ticket.plan.rows[0].device,'shortwash');
+  assert.equal(model.pricing('lotus').estimate.takeback[0].handling,5000);
+  const unknown=await call('correction-preview',
+    post('correction-preview','lotus-bad-measure',{measuredDepth:900,spare:true}));
+  assert.equal(unknown.status,422);
+  assert.equal(unknown.data.code,'measure');
+});

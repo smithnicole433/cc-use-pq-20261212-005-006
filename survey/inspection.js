@@ -1,6 +1,6 @@
 import {assertRule,goods,home,item,roomFor} from './catalog.js';
 
-function fit(place,room,device) {
+export function fit(place,room,device) {
   const issues=[];
   if(!room.categories.includes(device.category)) issues.push('房间用途不同');
   if(device.width>place.door) issues.push('入户门尺寸不足');
@@ -9,6 +9,17 @@ function fit(place,room,device) {
   if(!room.sockets.includes(device.socket)) issues.push('接头规格不支持');
   if(device.water&&!room.water.includes(device.water)) issues.push('给排水条件不支持');
   return issues;
+}
+
+export function emptyInspection(id) {
+  const place=home(id);
+  return {
+    home:id,rows:[],
+    circuits:Object.entries(place.circuits).map(([cid,rating])=>({
+      id:cid,power:0,rating,available:rating,overload:0,
+    })),
+    recycling:[],ready:true,
+  };
 }
 
 export function inspection(id,input,oldIds=[]) {

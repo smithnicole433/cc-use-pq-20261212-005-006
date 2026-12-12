@@ -11,6 +11,7 @@ const tabs={
   survey:{label:'上门勘查',load:()=>import('./survey.js')},
   pricing:{label:'报价明细',load:()=>import('./pricing.js')},
   roster:{label:'上门计划',load:()=>import('./roster.js')},
+  correction:{label:'现场更正',load:()=>import('./correction.js')},
   history:{label:'办理流水',load:()=>import('./history.js')},
   proof:{label:'完工凭据',load:()=>import('./proof.js')},
 };

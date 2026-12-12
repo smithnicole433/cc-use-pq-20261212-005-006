@@ -66,6 +66,51 @@ export function schedule(place,steps,day,work,except) {
   return plan;
 }
 
+export function fitRemaining(placeId,day,ticket,newSteps,work) {
+  normalize(day);
+  const place=home(placeId);
+  const used=new Set();
+  const workrooms=new Set();
+  for(const other of work) {
+    if(other.id===placeId||other.visits?.day!==day||other.state==='cancelled') continue;
+    for(const entry of other.visits.steps) used.add(entry.crew+'@'+entry.slot);
+  }
+  for(const entry of ticket.visits.steps) {
+    used.add(entry.crew+'@'+entry.slot);
+    workrooms.add(entry.section+'@'+entry.slot);
+  }
+  const assigned=new Map();
+  const limit=day==='2026-12-15'?3:5;
+  let furthest=0;
+  function placeNext(index) {
+    if(index===newSteps.length) return true;
+    furthest=Math.max(furthest,index);
+    const task=newSteps[index];
+    const readyAfter=task.after.length
+      ?Math.max(...task.after.map(id=>assigned.get(id)?.slot
+        ??ticket.visits.steps.find(row=>row.id===id)?.slot??-1))+1:0;
+    const earliest=task.skill==='lift'&&place.floor>=7?2:0;
+    for(let slot=Math.max(readyAfter,earliest);slot<=limit;slot++) {
+      const roomSlot=task.section+'@'+slot;
+      if(workrooms.has(roomSlot)) continue;
+      for(const crew of crews) {
+        const crewSlot=crew.id+'@'+slot;
+        if(used.has(crewSlot)||!crew.skills.includes(task.skill)||!crew.slots.includes(slot)) continue;
+        used.add(crewSlot);
+        workrooms.add(roomSlot);
+        assigned.set(task.id,{...task,crew:crew.id,crewName:crew.title,slot,time:hours[slot],completed:null});
+        if(placeNext(index+1)) return true;
+        assigned.delete(task.id);
+        workrooms.delete(roomSlot);
+        used.delete(crewSlot);
+      }
+    }
+    return false;
+  }
+  if(!placeNext(0)) return {day,ready:false,missing:newSteps[furthest].id,steps:[]};
+  return {day,ready:true,steps:[...assigned.values()]};
+}
+
 export function action(current,id,at) {
   assertRule(current.state==='scheduled'||current.state==='servicing','schedule','未排程或已结单');
   const task=current.visits.steps.find(row=>row.id===id);

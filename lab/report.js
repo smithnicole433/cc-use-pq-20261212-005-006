@@ -73,6 +73,18 @@ export function markdown(report) {
   }
   lines.push('## 办理结果','','完工凭据工作版 '+split.outcome.proof.revision+'。',
     '失败改期保留原计划。两种构建的旧机回收、完工任务和应付金额一致。','');
+  if(split.lotus) {
+    const budget=split.lotus.result.budget;
+    lines.push('## 荷花里现场测量更正','',
+      '移动视口下从打开更正页到出现当前可确认方案，新增脚本与业务数据实传合计 '
+      +format(budget.total)+' 字节（脚本 '+format(budget.scriptBytes)
+      +'，数据 '+format(budget.apiBytes)+'），预算上限 13,000 字节。','',
+      '| 阶段请求 | 方法 | 状态 | 传输字节 |',
+      '| --- | --- | --- | ---: |',
+      ...split.lotus.result.correctionRequests.map(item=>'| '+[
+        item.path,item.method,item.status,format(item.wire)].join(' | ')+' |'),'',
+      '更正阶段仅请求荷花里本住址接口，不预载其他住址的设备候选。','');
+  }
   return lines.join('\n');
 }
 

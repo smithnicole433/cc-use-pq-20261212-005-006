@@ -21,15 +21,15 @@ export const goods=[
   product('table','台式双口电灶','cooker',560,510,1850,'ground',null,148000),
 ];
 
-const room=(id,title,categories,width,depth,sockets,water,circuit)=>{
-  return {id,title,categories,width,depth,sockets,water,circuit};
+const room=(id,title,categories,width,depth,sockets,water,circuit,spare=false)=>{
+  return {id,title,categories,width,depth,sockets,water,circuit,spare};
 };
 export const homes=[
   {id:'lotus',title:'荷花里二室',building:'荷花里',floor:4,door:770,turn:710,
     circuits:{base:3400,kitchen:3800},
     rooms:[
       room('kitchen','厨房',['fridge','cooker'],790,720,['ground','heavy'],[], 'kitchen'),
-      room('laundry','生活阳台',['washer','dryer'],650,680,['ground'],['cold','drain'],'base'),
+      room('laundry','生活阳台',['washer','dryer'],650,680,['ground'],['cold','drain'],'base',true),
       room('utility','家务间',['washer','dryer'],625,660,['ground'],['cold','drain'],'base'),
     ],
     old:[{id:'lotus-w',title:'旧洗衣机',category:'washer',room:'laundry',credit:8500},
@@ -60,10 +60,10 @@ export function item(id) {
   assertRule(row,'product','找不到所选设备',404);
   return row;
 }
-export function roomFor(place,id) {
+export function roomFor(place,id,options={}) {
   const row=place.rooms.find(item=>item.id===id);
   assertRule(row,'room','该住址没有所选房间',422);
-  return row;
+  return options.measuredDepth?{...row,depth:options.measuredDepth,spare:Boolean(options.spare)}:row;
 }
 
 export function listing() {

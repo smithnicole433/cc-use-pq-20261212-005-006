@@ -7,11 +7,12 @@ import {desk} from '../desk/orders.js';
 import {app} from '../desk/http.js';
 import {phases,stability,standard,trace,waterfall} from './trace.js';
 import {walk} from './journey.js';
+import {walkLotus} from './lotus-journey.js';
 import {markdown} from './report.js';
 
 const manifest=JSON.parse(await readFile('dist/manifest.json','utf8'));
 const browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});
-const chunkStages={survey:'survey',inspection:'inspection',pricing:'quote',roster:'roster',proof:'proof',history:'history',crews:'crew',proposals:'alternatives',progress:'progress'};
+const chunkStages={survey:'survey',inspection:'inspection',pricing:'quote',roster:'roster',proof:'proof',history:'history',crews:'crew',proposals:'alternatives',progress:'progress',correction:'correction'};
 const pathStages={
   '/api/home/pine/survey':'survey',
   '/api/home/pine/preview':'inspection',
@@ -34,6 +35,7 @@ function visibility(variant,rows) {
   }
   if(variant==='split') {
     for(const [chunk,stage] of Object.entries(chunkStages)) {
+      if(chunk==='correction') continue;
       const matching=manifest.split.find(row=>row.sources.includes('web/'+chunk+'.js'));
       assert.ok(matching?.url.startsWith('chunks/'),chunk);
       assert.equal(rows.find(row=>row.path==='/'+matching.url)?.phase,stage,chunk);
@@ -60,8 +62,18 @@ async function visit(variant) {
     assert.ok(layout<=.1);
     assert.deepEqual(errors,[]);
     assert.equal(measured.end.display.viewport,measured.end.display.content);
+    let lotus=null;
+    if(variant==='split') {
+      const lotusPage=await context.newPage();
+      const lotusLab=await trace(context,lotusPage,origin);
+      lotus=await walkLotus(lotusPage,lotusLab,model,origin);
+      const correctionChunk=manifest.split.find(row=>row.sources.includes('web/correction.js'));
+      assert.ok(correctionChunk?.url.startsWith('chunks/'));
+      assert.ok(lotus.requests.some(row=>row.path==='/'+correctionChunk.url&&row.phase==='correction'));
+      assert.ok(lotus.result.budget.total<=13000);
+    }
     return {buckets:phases(measured.requests),waterfall:waterfall(measured.requests),
-      initial:measured.initial,runtime:measured.end.values,outcome:measured.result,layout};
+      initial:measured.initial,runtime:measured.end.values,outcome:measured.result,layout,lotus};
   } finally {
     await context.close();
     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
@@ -81,7 +93,8 @@ try {
   await writeFile(resolve(folder,'comparison.md'),markdown(report));
   console.log(JSON.stringify({single:single.buckets,split:split.buckets,
     layout:[single.layout,split.layout],finished:split.outcome.proof.revision,
-    work:split.outcome.proof.work,total:split.outcome.pricing.total},null,2));
+    work:split.outcome.proof.work,total:split.outcome.pricing.total,
+    correctionBudget:split.lotus.result.budget},null,2));
 } finally {
   await browser.close();
 }

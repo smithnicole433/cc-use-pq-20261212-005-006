@@ -1,6 +1,6 @@
 import {assertRule,home,item} from '../survey/catalog.js';
 
-const charge={deliver:9000,setup:21000,steps:2800,remove:5000,launch:4500};
+export const charge={deliver:9000,setup:21000,steps:2800,remove:5000,launch:4500};
 
 export function quote(plan) {
   assertRule(plan.ready,'inspection','现场勘查未通过，无法报价',409,{inspection:plan});

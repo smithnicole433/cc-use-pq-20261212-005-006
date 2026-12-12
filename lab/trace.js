@@ -7,7 +7,7 @@ export const standard = {
 };
 
 export function kind(path) {
-  if (path.endsWith('/survey') || path.endsWith('/preview')) return 'survey';
+  if (path.endsWith('/survey') || path.endsWith('/preview') || path.endsWith('correction-preview')) return 'survey';
   if (path.endsWith('/pricing')) return 'pricing';
   if (path.endsWith('/roster') || path.endsWith('/crews')) return 'roster';
   if (path.endsWith('/proof') || path.endsWith('/proof.txt')) return 'proof';
